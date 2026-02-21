@@ -34,6 +34,16 @@ export function ThreatReport({ ip, onBack }) {
         window.open(`/api/v1/threats/export/stix/${ip}`, '_blank');
     };
 
+    const downloadIntelReport = () => {
+        // Triggers the HTML intelligence report download (printable / save as PDF)
+        const a = document.createElement('a');
+        a.href = `/api/v1/attackers/${encodeURIComponent(ip)}/report/download`;
+        a.download = `threat_report_${ip.replace(/\./g, '_')}.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    };
+
     if (!ip) return (
         <div className="p-6 text-center text-gray-500">
             <p>Select an attacker from the profile list.</p>
@@ -41,7 +51,15 @@ export function ThreatReport({ ip, onBack }) {
     );
 
     if (!profile) return (
-        <div className="p-6 text-center text-gray-500">Loading threat data...</div>
+        <div className="p-6 space-y-4 animate-pulse">
+            <div className="h-8 bg-white/5 rounded-xl w-1/3" />
+            <div className="h-4 bg-white/5 rounded w-1/4" />
+            <div className="grid grid-cols-4 gap-3">
+                {[...Array(4)].map((_, i) => <div key={i} className="h-16 bg-white/5 rounded-xl" />)}
+            </div>
+            <div className="h-40 bg-white/5 rounded-xl" />
+            <div className="h-48 bg-white/5 rounded-xl" />
+        </div>
     );
 
     const THREAT_COLORS = { CRITICAL: 'text-red-400', HIGH: 'text-orange-400', MEDIUM: 'text-yellow-400', LOW: 'text-green-400' };
@@ -68,7 +86,14 @@ export function ThreatReport({ ip, onBack }) {
                 </div>
 
                 {/* Export Buttons */}
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                        onClick={downloadIntelReport}
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 rounded-lg text-xs font-bold transition-colors shadow-sm shadow-cyan-900/30"
+                        title="Download full HTML Intelligence Report (printable / save as PDF)"
+                    >
+                        <Download size={13} /> Intel Report
+                    </button>
                     <button onClick={downloadJSON} className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-600/20 hover:bg-blue-600/30 text-blue-400 border border-blue-600/30 rounded-lg text-xs font-semibold transition-colors">
                         <Download size={13} /> JSON
                     </button>
@@ -172,7 +197,7 @@ export function ThreatReport({ ip, onBack }) {
                     <div className="flex items-center gap-2">
                         <Brain size={16} className="text-cyan-400" />
                         <h3 className="font-semibold text-white">AI Threat Intelligence Report</h3>
-                        <span className="text-xs text-gray-500">by Gemini 1.5 Flash</span>
+                        <span className="text-xs text-gray-500">by Gemini 2.0 Flash</span>
                     </div>
                     <button
                         onClick={handleGenerateReport}

@@ -21,10 +21,10 @@ app = FastAPI(
     title="AI Enhanced HoneyPot & Deception System",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     description=(
-        "v2.0 — Adaptive multi-protocol honeypot powered by Google Gemini 1.5 Flash. "
-        "Real-time TTP fingerprinting, attacker profiling, and threat intel export."
+        "v2.1 — Adaptive multi-protocol honeypot powered by Google Gemini 2.0 Flash. "
+        "Real-time TTP fingerprinting, attacker profiling, threat intel export, and ngrok tunneling."
     ),
-    version="2.0.0",
+    version="2.1.0",
     docs_url="/api/docs",
     redoc_url="/api/redoc",
 )
@@ -67,7 +67,10 @@ async def startup():
     status = "Gemini 1.5 Flash ✅" if ai_analyzer._available else "Heuristic fallback ⚠️ (set GEMINI_API_KEY)"
     logger.info(f"🤖 AI Engine: {status}")
 
-    # 3. Start TCP Honeypots as background tasks
+    # 3. Start Ngrok Tunnel (non-blocking)
+    asyncio.create_task(_start_ngrok_tunnel())
+
+    # 4. Start TCP Honeypots as background tasks
     # --- Telnet
     asyncio.create_task(
         _start_service("Telnet", _import_and_start("app.services.honeypots.telnet_honeypot", "start_telnet_server", port=settings.TELNET_PORT))
@@ -105,7 +108,7 @@ async def startup():
 
     logger.info("🍯 All honeypot services launching...")
     logger.info("=" * 60)
-    logger.info("   AI HONEYPOT v2.0 — LIVE ATTACK SURFACE READY")
+    logger.info("   AI HONEYPOT v2.1 — LIVE ATTACK SURFACE READY")
     logger.info(f"   SSH:    port {settings.SSH_PORT}")
     logger.info(f"   Telnet: port {settings.TELNET_PORT}")
     logger.info(f"   MySQL:  port {settings.MYSQL_PORT}")
@@ -136,6 +139,13 @@ async def _import_probe_listeners():
     await start_port_probe_listeners()
 
 
+async def _start_ngrok_tunnel():
+    """Launch ngrok tunnel in background after a short delay to let the server fully bind."""
+    await asyncio.sleep(2)  # wait for uvicorn to fully start
+    from app.services.tunnel_service import start_tunnel
+    await start_tunnel(port=8000)
+
+
 @app.get("/")
 async def root():
     return RedirectResponse(url="/erp/login")
@@ -144,11 +154,18 @@ async def root():
 @app.get("/api/health")
 async def health():
     from app.services.ai_analysis import ai_analyzer
+    from app.services.tunnel_service import get_tunnel_url
     return {
         "status": "operational",
-        "version": "2.0.0",
-        "ai_engine": "gemini-1.5-flash" if ai_analyzer._available else "heuristic",
-        "honeypots": ["SSH", "Telnet", "MySQL", "SMTP", "RDP", "DNS", "HTTP-ERP", "HTTP-WP", "HTTP-PMA", "HTTP-Admin"],
+        "version": "2.1.0",
+        "ai_engine": ai_analyzer._model_name if ai_analyzer._available else "heuristic",
+        "tunnel_url": get_tunnel_url() or None,
+        "honeypots": [
+            f"SSH:{settings.SSH_PORT}", f"Telnet:{settings.TELNET_PORT}",
+            f"MySQL:{settings.MYSQL_PORT}", f"SMTP:{settings.SMTP_PORT}",
+            f"RDP:{settings.RDP_PORT}", f"DNS:{settings.DNS_PORT}",
+            "HTTP-ERP", "HTTP-WP", "HTTP-PMA", "HTTP-Admin",
+        ],
     }
 
 

@@ -91,10 +91,10 @@ class GeminiAIAnalyzer:
                 self._available = False
                 return
             self._client = genai.Client(api_key=key)
-            self._model_name = "gemini-1.5-flash"
+            self._model_name = getattr(settings, "GEMINI_MODEL", "gemini-2.0-flash")
             self._model = self._client  # kept for compatibility
             self._available = True
-            logger.info("Gemini 1.5 Flash AI Engine initialized (google.genai SDK)")
+            logger.info(f"Gemini AI Engine initialized: model={self._model_name}")
         except Exception as e:
             logger.error(f"Gemini init failed: {e}")
             self._available = False

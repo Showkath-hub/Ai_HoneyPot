@@ -1,10 +1,11 @@
 """
-Threats API Endpoint - Export threat intelligence and honeypot status.
+Threats API Endpoint - Export threat intelligence, honeypot status, and tunnel URLs.
 """
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from app.api import deps
+from app.core.config import settings
 import io
 
 router = APIRouter()
@@ -68,20 +69,19 @@ async def honeypot_status():
             return False
 
     services = [
-        {"name": "SSH Honeypot",       "port": 2222,  "protocol": "TCP",  "icon": "🔐"},
-        {"name": "Telnet Honeypot",     "port": 2323,  "protocol": "TCP",  "icon": "📟"},
-        {"name": "FTP Honeypot",        "port": 2121,  "protocol": "TCP",  "icon": "📁"},
-        {"name": "HTTP ERP",            "port": 8000,  "protocol": "TCP",  "icon": "🌐"},
-        {"name": "MySQL Honeypot",      "port": 3306,  "protocol": "TCP",  "icon": "🗄️"},
-        {"name": "SMTP Honeypot",       "port": 2525,  "protocol": "TCP",  "icon": "📧"},
-        {"name": "RDP Honeypot",        "port": 3389,  "protocol": "TCP",  "icon": "🖥️"},
-        {"name": "DNS Honeypot",        "port": 5353,  "protocol": "UDP",  "icon": "🌐"},
-        {"name": "Port Probe: FTP",     "port": 21,    "protocol": "TCP",  "icon": "🔌"},
-        {"name": "Port Probe: POP3",    "port": 110,   "protocol": "TCP",  "icon": "🔌"},
-        {"name": "Port Probe: IMAP",    "port": 143,   "protocol": "TCP",  "icon": "🔌"},
-        {"name": "Port Probe: SMB",     "port": 445,   "protocol": "TCP",  "icon": "🔌"},
-        {"name": "Port Probe: Redis",   "port": 6379,  "protocol": "TCP",  "icon": "🔌"},
-        {"name": "Port Probe: MongoDB", "port": 27017, "protocol": "TCP",  "icon": "🔌"},
+        {"name": "SSH Honeypot",       "port": settings.SSH_PORT,    "protocol": "TCP",  "icon": "SSH"},
+        {"name": "Telnet Honeypot",     "port": settings.TELNET_PORT,  "protocol": "TCP",  "icon": "Telnet"},
+        {"name": "FTP Honeypot",        "port": settings.FTP_PORT,     "protocol": "TCP",  "icon": "FTP"},
+        {"name": "HTTP API",            "port": 8000,                  "protocol": "TCP",  "icon": "HTTP"},
+        {"name": "MySQL Honeypot",      "port": settings.MYSQL_PORT,   "protocol": "TCP",  "icon": "MySQL"},
+        {"name": "SMTP Honeypot",       "port": settings.SMTP_PORT,    "protocol": "TCP",  "icon": "SMTP"},
+        {"name": "RDP Honeypot",        "port": settings.RDP_PORT,     "protocol": "TCP",  "icon": "RDP"},
+        {"name": "DNS Honeypot",        "port": settings.DNS_PORT,     "protocol": "UDP",  "icon": "DNS"},
+        {"name": "Port Probe: FTP",     "port": 21,                    "protocol": "TCP",  "icon": "Probe"},
+        {"name": "Port Probe: POP3",    "port": 110,                   "protocol": "TCP",  "icon": "Probe"},
+        {"name": "Port Probe: IMAP",    "port": 143,                   "protocol": "TCP",  "icon": "Probe"},
+        {"name": "Port Probe: Redis",   "port": 6379,                  "protocol": "TCP",  "icon": "Probe"},
+        {"name": "Port Probe: MongoDB", "port": 27017,                 "protocol": "TCP",  "icon": "Probe"},
     ]
 
     result = []
@@ -93,3 +93,16 @@ async def honeypot_status():
         result.append({**svc, "status": status})
 
     return result
+
+
+@router.get("/tunnel/url")
+async def get_tunnel_url_endpoint():
+    """Return the active ngrok public tunnel URL (if configured)."""
+    from app.services.tunnel_service import get_tunnel_url
+    url = get_tunnel_url()
+    return {
+        "tunnel_url": url or None,
+        "active": bool(url),
+        "api_docs": f"{url}/api/docs" if url else None,
+        "dashboard": f"{url}/api/v1/dashboard/stats" if url else None,
+    }

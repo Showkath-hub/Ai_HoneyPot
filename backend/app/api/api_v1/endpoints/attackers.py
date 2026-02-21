@@ -96,3 +96,54 @@ async def generate_ai_report(ip: str, db: AsyncSession = Depends(deps.get_db)):
     from app.services.attacker_profiler import generate_ai_report_for_attacker
     report = await generate_ai_report_for_attacker(ip, db)
     return {"ip": ip, "report": report}
+
+
+@router.get("/{ip}/report/download")
+async def download_intel_report(ip: str, db: AsyncSession = Depends(deps.get_db)):
+    """Download a full HTML Intelligence Report for this attacker (printable/save-as-PDF)."""
+    from fastapi.responses import HTMLResponse
+    from jinja2 import Environment, FileSystemLoader
+    from pathlib import Path
+    from datetime import datetime as dt
+
+    result = await db.execute(select(AttackerProfile).where(AttackerProfile.ip_address == ip))
+    profile = result.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail=f"No profile found for {ip}")
+
+    attacks_res = await db.execute(
+        select(Attack).where(Attack.src_ip == ip).order_by(Attack.timestamp.asc())
+    )
+    attacks = attacks_res.scalars().all()
+
+    # Render Jinja2 template
+    templates_dir = Path(__file__).parent.parent.parent.parent / "templates"
+    env = Environment(loader=FileSystemLoader(str(templates_dir)), autoescape=True)
+    template = env.get_template("report_template.html")
+
+    html = template.render(
+        attacker_ip=ip,
+        generated_at=dt.utcnow().strftime("%Y-%m-%d %H:%M:%S"),
+        threat_level=profile.threat_level or "MEDIUM",
+        country=profile.country or "Unknown",
+        city=profile.city or "Unknown",
+        total_attacks=profile.total_attacks or 0,
+        actor_type=profile.ai_actor_type or "Unknown",
+        first_seen=str(profile.first_seen)[:19] if profile.first_seen else "Unknown",
+        last_seen=str(profile.last_seen)[:19] if profile.last_seen else "Unknown",
+        reputation_score=round(profile.reputation_score or 0.0, 1),
+        protocols_used=profile.protocols_used or [],
+        ttps=profile.ttps or {},
+        tool_signatures=profile.tool_signatures or [],
+        commands_seen=profile.commands_seen or [],
+        ai_report=profile.ai_report or "",
+        ai_source="gemini" if profile.ai_report else "heuristic",
+    )
+
+    safe_ip = ip.replace(".", "_").replace(":", "_")
+    filename = f"threat_report_{safe_ip}.html"
+    return HTMLResponse(
+        content=html,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+    )
+

@@ -3,7 +3,6 @@ from pydantic import AnyHttpUrl, validator
 from pydantic_settings import BaseSettings
 import os
 
-# Calculate correct DB Path relative to this file
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DB_PATH = os.path.join(BASE_DIR, "honeypot.db")
 
@@ -30,20 +29,23 @@ class Settings(BaseSettings):
             return v
         raise ValueError(v)
 
-    # Database
     DATABASE_URL: str = f"sqlite+aiosqlite:///{DB_PATH}"
 
     # Gemini AI
     GEMINI_API_KEY: str = "YOUR_GEMINI_API_KEY_HERE"
+    GEMINI_MODEL: str = "gemini-2.0-flash"  # Fast, accurate, low-token
 
-    # Honeypot Ports
+    # Ngrok Tunneling
+    NGROK_AUTH_TOKEN: str = "YOUR_NGROK_AUTH_TOKEN_HERE"
+
+    # Honeypot Ports (all non-root >1024)
     SSH_PORT: int = 2222
     TELNET_PORT: int = 2323
     FTP_PORT: int = 2121
-    MYSQL_PORT: int = 3306
+    MYSQL_PORT: int = 3307      # was 3306 (needs root)
     SMTP_PORT: int = 2525
-    RDP_PORT: int = 3389
-    DNS_PORT: int = 5353
+    RDP_PORT: int = 33890       # was 3389 (needs root on Windows)
+    DNS_PORT: int = 15353       # was 5353 (needs root on Linux)
 
     class Config:
         case_sensitive = True
