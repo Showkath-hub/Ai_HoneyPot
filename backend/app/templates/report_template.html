@@ -1,217 +1,526 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Threat Intelligence Report — {{ attacker_ip }}</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Segoe UI', Arial, sans-serif; background: #0a0f1e; color: #e2e8f0; line-height: 1.6; }
-  .page { max-width: 900px; margin: 0 auto; padding: 40px 32px; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Threat Intelligence Report — {{ attacker_ip }}</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
 
-  /* Header */
-  .header { border-bottom: 2px solid #1e3a5f; padding-bottom: 24px; margin-bottom: 32px; display: flex; justify-content: space-between; align-items: flex-start; }
-  .header-left h1 { font-size: 22px; color: #60c8ff; letter-spacing: 0.05em; text-transform: uppercase; font-weight: 700; }
-  .header-left p { color: #64748b; font-size: 13px; margin-top: 4px; }
-  .header-right { text-align: right; }
-  .header-right .threat-badge { display: inline-block; padding: 6px 18px; border-radius: 4px; font-size: 13px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
-  .threat-CRITICAL { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid #ef4444; }
-  .threat-HIGH     { background: rgba(249,115,22,0.15); color: #fb923c; border: 1px solid #f97316; }
-  .threat-MEDIUM   { background: rgba(234,179,8,0.15); color: #facc15; border: 1px solid #eab308; }
-  .threat-LOW      { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid #22c55e; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #0a0f1e;
+      color: #e2e8f0;
+      line-height: 1.6;
+    }
 
-  /* Sections */
-  .section { margin-bottom: 32px; }
-  .section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: #60c8ff; border-left: 3px solid #60c8ff; padding-left: 10px; margin-bottom: 16px; }
+    .page {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px 32px;
+    }
 
-  /* Info grid */
-  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .info-card { background: #111827; border: 1px solid #1e2d4a; border-radius: 8px; padding: 14px 16px; }
-  .info-card .label { font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 4px; }
-  .info-card .value { font-size: 15px; font-weight: 600; color: #e2e8f0; font-family: monospace; }
+    /* Header */
+    .header {
+      border-bottom: 2px solid #1e3a5f;
+      padding-bottom: 24px;
+      margin-bottom: 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
 
-  /* MITRE ATT&CK table */
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th { background: #111827; color: #60c8ff; font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; padding: 10px 12px; text-align: left; border-bottom: 1px solid #1e3a5f; }
-  td { padding: 10px 12px; border-bottom: 1px solid #1a2540; color: #cbd5e1; }
-  tr:last-child td { border-bottom: none; }
-  tr:hover td { background: rgba(255,255,255,0.02); }
-  .ttp-id { font-family: monospace; color: #60c8ff; font-weight: 600; }
+    .header-left h1 {
+      font-size: 22px;
+      color: #60c8ff;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
 
-  /* Protocol badges */
-  .badge { display: inline-block; padding: 2px 10px; border-radius: 4px; font-size: 11px; font-weight: 600; font-family: monospace; margin: 2px; }
-  .SSH     { background: rgba(6,182,212,0.15); color: #06b6d4; }
-  .TELNET  { background: rgba(139,92,246,0.15); color: #8b5cf6; }
-  .MYSQL   { background: rgba(249,115,22,0.15); color: #f97316; }
-  .SMTP    { background: rgba(236,72,153,0.15); color: #ec4899; }
-  .RDP     { background: rgba(239,68,68,0.15); color: #ef4444; }
-  .DNS     { background: rgba(132,204,22,0.15); color: #84cc16; }
-  .FTP     { background: rgba(167,139,250,0.15); color: #a78bfa; }
-  .HTTP    { background: rgba(59,130,246,0.15); color: #3b82f6; }
+    .header-left p {
+      color: #64748b;
+      font-size: 13px;
+      margin-top: 4px;
+    }
 
-  /* Command log */
-  .cmd-log { background: #0d1424; border: 1px solid #1e3a5f; border-radius: 8px; padding: 16px; font-family: monospace; font-size: 12px; color: #86efac; max-height: 220px; overflow-y: auto; }
-  .cmd-log .cmd-line { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
-  .cmd-prompt { color: #60c8ff; }
+    .header-right {
+      text-align: right;
+    }
 
-  /* AI report */
-  .ai-report { background: #0d1424; border: 1px solid #1e3a5f; border-left: 3px solid #8b5cf6; border-radius: 8px; padding: 18px; font-size: 14px; color: #cbd5e1; line-height: 1.8; }
-  .ai-badge { display: inline-block; background: rgba(139,92,246,0.15); color: #a78bfa; border: 1px solid #8b5cf6; padding: 2px 10px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+    .header-right .threat-badge {
+      display: inline-block;
+      padding: 6px 18px;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
 
-  /* Recommendations */
-  .rec-list { list-style: none; }
-  .rec-list li { padding: 10px 14px; background: #111827; border: 1px solid #1e2d4a; border-radius: 6px; margin-bottom: 8px; font-size: 13px; color: #cbd5e1; }
-  .rec-list li::before { content: "→ "; color: #60c8ff; font-weight: 700; }
+    .threat-CRITICAL {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid #ef4444;
+    }
 
-  /* Risk bar */
-  .risk-bar-outer { background: #1e2d4a; border-radius: 4px; height: 8px; width: 100%; margin-top: 4px; }
-  .risk-bar-inner { height: 8px; border-radius: 4px; }
+    .threat-HIGH {
+      background: rgba(249, 115, 22, 0.15);
+      color: #fb923c;
+      border: 1px solid #f97316;
+    }
 
-  /* Footer */
-  .footer { border-top: 1px solid #1e2d4a; margin-top: 40px; padding-top: 16px; display: flex; justify-content: space-between; font-size: 11px; color: #475569; }
+    .threat-MEDIUM {
+      background: rgba(234, 179, 8, 0.15);
+      color: #facc15;
+      border: 1px solid #eab308;
+    }
 
-  @media print {
-    body { background: white; color: #0f172a; }
-    .page { padding: 16px; }
-    .info-card, table th { background: #f1f5f9; }
-    .cmd-log, .ai-report { background: #f8fafc; border-color: #cbd5e1; }
-    .section-title, .ttp-id, .header-left h1 { color: #1e40af; }
-    .ai-badge { background: #ede9fe; color: #7c3aed; }
-  }
-</style>
+    .threat-LOW {
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid #22c55e;
+    }
+
+    /* Sections */
+    .section {
+      margin-bottom: 32px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #60c8ff;
+      border-left: 3px solid #60c8ff;
+      padding-left: 10px;
+      margin-bottom: 16px;
+    }
+
+    /* Info grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .info-card {
+      background: #111827;
+      border: 1px solid #1e2d4a;
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .info-card .label {
+      font-size: 10px;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .info-card .value {
+      font-size: 15px;
+      font-weight: 600;
+      color: #e2e8f0;
+      font-family: monospace;
+    }
+
+    /* MITRE ATT&CK table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      background: #111827;
+      color: #60c8ff;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid #1e3a5f;
+    }
+
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #1a2540;
+      color: #cbd5e1;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: rgba(255, 255, 255, 0.02);
+    }
+
+    .ttp-id {
+      font-family: monospace;
+      color: #60c8ff;
+      font-weight: 600;
+    }
+
+    /* Protocol badges */
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      font-family: monospace;
+      margin: 2px;
+    }
+
+    .SSH {
+      background: rgba(6, 182, 212, 0.15);
+      color: #06b6d4;
+    }
+
+    .TELNET {
+      background: rgba(139, 92, 246, 0.15);
+      color: #8b5cf6;
+    }
+
+    .MYSQL {
+      background: rgba(249, 115, 22, 0.15);
+      color: #f97316;
+    }
+
+    .SMTP {
+      background: rgba(236, 72, 153, 0.15);
+      color: #ec4899;
+    }
+
+    .RDP {
+      background: rgba(239, 68, 68, 0.15);
+      color: #ef4444;
+    }
+
+    .DNS {
+      background: rgba(132, 204, 22, 0.15);
+      color: #84cc16;
+    }
+
+    .FTP {
+      background: rgba(167, 139, 250, 0.15);
+      color: #a78bfa;
+    }
+
+    .HTTP {
+      background: rgba(59, 130, 246, 0.15);
+      color: #3b82f6;
+    }
+
+    /* Command log */
+    .cmd-log {
+      background: #0d1424;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      padding: 16px;
+      font-family: monospace;
+      font-size: 12px;
+      color: #86efac;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+
+    .cmd-log .cmd-line {
+      padding: 2px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    .cmd-prompt {
+      color: #60c8ff;
+    }
+
+    /* AI report */
+    .ai-report {
+      background: #0d1424;
+      border: 1px solid #1e3a5f;
+      border-left: 3px solid #8b5cf6;
+      border-radius: 8px;
+      padding: 18px;
+      font-size: 14px;
+      color: #cbd5e1;
+      line-height: 1.8;
+    }
+
+    .ai-badge {
+      display: inline-block;
+      background: rgba(139, 92, 246, 0.15);
+      color: #a78bfa;
+      border: 1px solid #8b5cf6;
+      padding: 2px 10px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 12px;
+    }
+
+    /* Recommendations */
+    .rec-list {
+      list-style: none;
+    }
+
+    .rec-list li {
+      padding: 10px 14px;
+      background: #111827;
+      border: 1px solid #1e2d4a;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+
+    .rec-list li::before {
+      content: "→ ";
+      color: #60c8ff;
+      font-weight: 700;
+    }
+
+    /* Risk bar */
+    .risk-bar-outer {
+      background: #1e2d4a;
+      border-radius: 4px;
+      height: 8px;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .risk-bar-inner {
+      height: 8px;
+      border-radius: 4px;
+    }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid #1e2d4a;
+      margin-top: 40px;
+      padding-top: 16px;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #475569;
+    }
+
+    @media print {
+      body {
+        background: white;
+        color: #0f172a;
+      }
+
+      .page {
+        padding: 16px;
+      }
+
+      .info-card,
+      table th {
+        background: #f1f5f9;
+      }
+
+      .cmd-log,
+      .ai-report {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+      }
+
+      .section-title,
+      .ttp-id,
+      .header-left h1 {
+        color: #1e40af;
+      }
+
+      .ai-badge {
+        background: #ede9fe;
+        color: #7c3aed;
+      }
+    }
+  </style>
 </head>
+
 <body>
-<div class="page">
+  <div class="page">
 
-  <!-- Header -->
-  <div class="header">
-    <div class="header-left">
-      <h1>Threat Intelligence Report</h1>
-      <p>AI-Enhanced Honeypot System v2.0 &nbsp;|&nbsp; Generated {{ generated_at }}</p>
-    </div>
-    <div class="header-right">
-      <div class="threat-badge threat-{{ threat_level }}">{{ threat_level }}</div>
-      <div style="font-size:11px; color:#475569; margin-top:6px;">Threat Level</div>
-    </div>
-  </div>
-
-  <!-- Attacker Overview -->
-  <div class="section">
-    <div class="section-title">Attacker Overview</div>
-    <div class="info-grid">
-      <div class="info-card"><div class="label">IP Address</div><div class="value">{{ attacker_ip }}</div></div>
-      <div class="info-card"><div class="label">Origin</div><div class="value">{{ country }} / {{ city }}</div></div>
-      <div class="info-card"><div class="label">Total Attacks</div><div class="value">{{ total_attacks }}</div></div>
-      <div class="info-card"><div class="label">Actor Classification</div><div class="value">{{ actor_type }}</div></div>
-      <div class="info-card"><div class="label">First Seen</div><div class="value">{{ first_seen }}</div></div>
-      <div class="info-card"><div class="label">Last Seen</div><div class="value">{{ last_seen }}</div></div>
-    </div>
-  </div>
-
-  <!-- Risk Score -->
-  <div class="section">
-    <div class="section-title">Risk Score</div>
-    <div class="info-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-        <span style="font-size:13px;color:#94a3b8">Reputation Score</span>
-        <span style="font-size:20px;font-weight:700;color:{% if reputation_score > 75 %}#f87171{% elif reputation_score > 50 %}#fb923c{% else %}#facc15{% endif %}">{{ "%.1f"|format(reputation_score) }}/100</span>
+    <!-- Header -->
+    <div class="header">
+      <div class="header-left">
+        <h1>Threat Intelligence Report</h1>
+        <p>AI-Enhanced Honeypot System v2.1 &nbsp;|&nbsp; Generated {{ generated_at }}</p>
+        <div style="margin-top: 10px;">
+          <a href="/api/v1/attackers/{{ attacker_ip }}/report/json"
+            style="text-decoration:none; font-size:11px; color:#60c8ff; background:rgba(96,200,255,0.1); padding:4px 10px; border-radius:4px; border:1px solid rgba(96,200,255,0.3);">
+            📥 EXTRACT JSON DATA
+          </a>
+        </div>
       </div>
-      <div class="risk-bar-outer">
-        <div class="risk-bar-inner" style="width:{{ reputation_score }}%;background:{% if reputation_score > 75 %}#ef4444{% elif reputation_score > 50 %}#f97316{% else %}#eab308{% endif %};"></div>
+      <div class="header-right">
+        <div class="threat-badge threat-{{ threat_level }}">{{ threat_level }}</div>
+        <div style="font-size:11px; color:#475569; margin-top:6px;">Threat Level</div>
       </div>
     </div>
-  </div>
 
-  <!-- Protocols Targeted -->
-  <div class="section">
-    <div class="section-title">Protocols Targeted</div>
-    <div style="padding:14px;background:#111827;border:1px solid #1e2d4a;border-radius:8px;">
-      {% for proto in protocols_used %}
-      <span class="badge {{ proto | replace('_ERP','') | replace('_WORDPRESS','') | replace('_PHPMYADMIN','') | replace('_ADMIN','') }}">{{ proto }}</span>
-      {% else %}
-      <span style="color:#475569;font-size:13px;">No protocols recorded</span>
-      {% endfor %}
+    <!-- Attacker Overview -->
+    <div class="section">
+      <div class="section-title">Attacker Overview</div>
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="label">IP Address</div>
+          <div class="value">{{ attacker_ip }}</div>
+        </div>
+        <div class="info-card">
+          <div class="label">Origin</div>
+          <div class="value">{{ country }} / {{ city }}</div>
+        </div>
+        <div class="info-card">
+          <div class="label">Total Attacks</div>
+          <div class="value">{{ total_attacks }}</div>
+        </div>
+        <div class="info-card">
+          <div class="label">Actor Classification</div>
+          <div class="value">{{ actor_type }}</div>
+        </div>
+        <div class="info-card">
+          <div class="label">First Seen</div>
+          <div class="value">{{ first_seen }}</div>
+        </div>
+        <div class="info-card">
+          <div class="label">Last Seen</div>
+          <div class="value">{{ last_seen }}</div>
+        </div>
+      </div>
     </div>
-  </div>
 
-  <!-- MITRE ATT&CK TTPs -->
-  {% if ttps %}
-  <div class="section">
-    <div class="section-title">MITRE ATT&CK Techniques Observed</div>
-    <table>
-      <thead><tr><th>Technique ID</th><th>Technique Name</th></tr></thead>
-      <tbody>
-        {% for tid, tname in ttps.items() %}
-        <tr>
-          <td><span class="ttp-id">{{ tid }}</span></td>
-          <td>{{ tname }}</td>
-        </tr>
+    <!-- Risk Score -->
+    <div class="section">
+      <div class="section-title">Risk Score</div>
+      <div class="info-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:13px;color:#94a3b8">Reputation Score</span>
+          <span
+            style="font-size:20px;font-weight:700;color:{% if reputation_score > 75 %}#f87171{% elif reputation_score > 50 %}#fb923c{% else %}#facc15{% endif %}">{{
+            "%.1f"|format(reputation_score) }}/100</span>
+        </div>
+        <div class="risk-bar-outer">
+          <div class="risk-bar-inner"
+            style="width:{{ reputation_score }}%;background:{% if reputation_score > 75 %}#ef4444{% elif reputation_score > 50 %}#f97316{% else %}#eab308{% endif %};">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Protocols Targeted -->
+    <div class="section">
+      <div class="section-title">Protocols Targeted</div>
+      <div style="padding:14px;background:#111827;border:1px solid #1e2d4a;border-radius:8px;">
+        {% for proto in protocols_used %}
+        <span
+          class="badge {{ proto | replace('_ERP','') | replace('_WORDPRESS','') | replace('_PHPMYADMIN','') | replace('_ADMIN','') }}">{{
+          proto }}</span>
+        {% else %}
+        <span style="color:#475569;font-size:13px;">No protocols recorded</span>
         {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-
-  <!-- Tool Signatures -->
-  {% if tool_signatures %}
-  <div class="section">
-    <div class="section-title">Identified Tool Signatures</div>
-    <div style="padding:14px;background:#111827;border:1px solid #1e2d4a;border-radius:8px;">
-      {% for tool in tool_signatures %}
-      <span class="badge SSH">{{ tool }}</span>
-      {% endfor %}
+      </div>
     </div>
-  </div>
-  {% endif %}
 
-  <!-- Commands Executed -->
-  {% if commands_seen %}
-  <div class="section">
-    <div class="section-title">Commands Executed in Honeypots</div>
-    <div class="cmd-log">
-      {% for cmd in commands_seen[:40] %}
-      <div class="cmd-line"><span class="cmd-prompt">$ </span>{{ cmd }}</div>
-      {% endfor %}
-      {% if commands_seen|length > 40 %}
-      <div style="color:#475569;margin-top:6px;font-size:11px;">... and {{ commands_seen|length - 40 }} more commands</div>
-      {% endif %}
+    <!-- MITRE ATT&CK TTPs -->
+    {% if ttps %}
+    <div class="section">
+      <div class="section-title">MITRE ATT&CK Techniques Observed</div>
+      <table>
+        <thead>
+          <tr>
+            <th>Technique ID</th>
+            <th>Technique Name</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for tid, tname in ttps.items() %}
+          <tr>
+            <td><span class="ttp-id">{{ tid }}</span></td>
+            <td>{{ tname }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
-  </div>
-  {% endif %}
+    {% endif %}
 
-  <!-- AI Report -->
-  <div class="section">
-    <div class="section-title">AI Threat Assessment</div>
-    <div class="ai-report">
-      <div class="ai-badge">{% if ai_source == 'gemini' %}Gemini AI{% else %}Heuristic{% endif %}</div>
-      <p>{{ ai_report | replace('\n', '<br>') if ai_report else 'No AI report generated yet. Use the Generate Report button in the dashboard to create one.' }}</p>
+    <!-- Tool Signatures -->
+    {% if tool_signatures %}
+    <div class="section">
+      <div class="section-title">Identified Tool Signatures</div>
+      <div style="padding:14px;background:#111827;border:1px solid #1e2d4a;border-radius:8px;">
+        {% for tool in tool_signatures %}
+        <span class="badge SSH">{{ tool }}</span>
+        {% endfor %}
+      </div>
     </div>
-  </div>
+    {% endif %}
 
-  <!-- Recommendations -->
-  <div class="section">
-    <div class="section-title">Defender Recommendations</div>
-    <ul class="rec-list">
-      {% if threat_level == 'CRITICAL' %}
-      <li>Immediately block IP <strong>{{ attacker_ip }}</strong> at the perimeter firewall and all upstream routers.</li>
-      <li>Submit to threat intelligence feeds (AbuseIPDB, Shodan) and report to your ISP/CERT.</li>
-      {% endif %}
-      {% if threat_level in ['CRITICAL', 'HIGH'] %}
-      <li>Enable account lockout policies on all services targeted by this attacker.</li>
-      <li>Review authentication logs for any successful logins from this IP range.</li>
-      {% endif %}
-      <li>Update IDS/IPS signatures to detect {{ actor_type }} TTPs used by this actor.</li>
-      <li>Enforce MFA on all externally exposed services — SSH, RDP, SMB, and web portals.</li>
-      <li>Ensure honeypot data is exported and shared with your threat intelligence platform.</li>
-    </ul>
-  </div>
+    <!-- Commands Executed -->
+    {% if commands_seen %}
+    <div class="section">
+      <div class="section-title">Commands Executed in Honeypots</div>
+      <div class="cmd-log">
+        {% for cmd in commands_seen[:40] %}
+        <div class="cmd-line"><span class="cmd-prompt">$ </span>{{ cmd }}</div>
+        {% endfor %}
+        {% if commands_seen|length > 40 %}
+        <div style="color:#475569;margin-top:6px;font-size:11px;">... and {{ commands_seen|length - 40 }} more commands
+        </div>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
 
-  <!-- Footer -->
-  <div class="footer">
-    <span>AI-Enhanced Honeypot System v2.0 &nbsp;|&nbsp; Confidential – Internal Use Only</span>
-    <span>Generated {{ generated_at }} UTC</span>
-  </div>
+    <!-- AI Report -->
+    <div class="section">
+      <div class="section-title">AI Threat Assessment</div>
+      <div class="ai-report">
+        <div class="ai-badge">{% if ai_source == 'gemini' %}Gemini AI{% else %}Heuristic{% endif %}</div>
+        <p>{{ ai_report | replace('\n', '<br>') if ai_report else 'No AI report generated yet. Use the Generate Report
+          button in the dashboard to create one.' }}</p>
+      </div>
+    </div>
 
-</div>
+    <!-- Recommendations -->
+    <div class="section">
+      <div class="section-title">Defender Recommendations</div>
+      <ul class="rec-list">
+        {% if threat_level == 'CRITICAL' %}
+        <li>Immediately block IP <strong>{{ attacker_ip }}</strong> at the perimeter firewall and all upstream routers.
+        </li>
+        <li>Submit to threat intelligence feeds (AbuseIPDB, Shodan) and report to your ISP/CERT.</li>
+        {% endif %}
+        {% if threat_level in ['CRITICAL', 'HIGH'] %}
+        <li>Enable account lockout policies on all services targeted by this attacker.</li>
+        <li>Review authentication logs for any successful logins from this IP range.</li>
+        {% endif %}
+        <li>Update IDS/IPS signatures to detect {{ actor_type }} TTPs used by this actor.</li>
+        <li>Enforce MFA on all externally exposed services — SSH, RDP, SMB, and web portals.</li>
+        <li>Ensure honeypot data is exported and shared with your threat intelligence platform.</li>
+      </ul>
+    </div>
+
+    <!-- Footer -->
+    <div class="footer">
+      <span>AI-Enhanced Honeypot System v2.0 &nbsp;|&nbsp; Confidential – Internal Use Only</span>
+      <span>Generated {{ generated_at }} UTC</span>
+    </div>
+
+  </div>
 </body>
+
 </html>

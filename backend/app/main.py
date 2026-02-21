@@ -64,7 +64,7 @@ async def startup():
 
     # 2. Initialize AI Engine
     from app.services.ai_analysis import ai_analyzer
-    status = "Gemini 1.5 Flash ✅" if ai_analyzer._available else "Heuristic fallback ⚠️ (set GEMINI_API_KEY)"
+    status = f"{settings.GEMINI_MODEL} ✅" if ai_analyzer._available else "Heuristic fallback ⚠️ (set GEMINI_API_KEY)"
     logger.info(f"🤖 AI Engine: {status}")
 
     # 3. Start Ngrok Tunnel (non-blocking)
@@ -166,6 +166,21 @@ async def health():
             f"RDP:{settings.RDP_PORT}", f"DNS:{settings.DNS_PORT}",
             "HTTP-ERP", "HTTP-WP", "HTTP-PMA", "HTTP-Admin",
         ],
+    }
+
+
+@app.get("/api/debug/env")
+async def debug_env():
+    import sys, os, importlib.util
+    return {
+        "python_version": sys.version,
+        "python_exe": sys.executable,
+        "sys_path": sys.path,
+        "cwd": os.getcwd(),
+        "modules": {
+            "google.genai": importlib.util.find_spec("google.genai") is not None,
+            "pyngrok": importlib.util.find_spec("pyngrok") is not None,
+        }
     }
 
 

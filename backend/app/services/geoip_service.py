@@ -1,11 +1,14 @@
 import geoip2.database
 from typing import Optional, Tuple
 import os
+import threading
+from functools import lru_cache
 
 class GeoIPService:
     def __init__(self, db_path: str = "GeoLite2-City.mmdb"):
         self.db_path = db_path
         self.reader = None
+        self._lock = threading.Lock()
         try:
             if os.path.exists(db_path):
                 self.reader = geoip2.database.Reader(db_path)
@@ -14,18 +17,26 @@ class GeoIPService:
         except Exception as e:
             print(f"Error initializing GeoIP: {e}")
 
-    def get_location(self, ip_address: str) -> Tuple[Optional[float], Optional[float], Optional[str], Optional[str]]:
-        # 1. Try IP-API.com (Real-time, accurate)
+    @lru_cache(maxsize=1000)
+    def _fetch_from_api(self, ip_address: str) -> Optional[Tuple[float, float, str, str]]:
+        """Separate cached method for network lookups."""
         try:
-            import requests # Lazy import to avoid startup dependency if not needed
-            response = requests.get(f"http://ip-api.com/json/{ip_address}?fields=status,country,city,lat,lon", timeout=3)
+            import requests 
+            # 1s timeout is enough; if it's slower, we skip to prevent UI hangs
+            response = requests.get(f"http://ip-api.com/json/{ip_address}?fields=status,country,city,lat,lon", timeout=1.0)
             if response.status_code == 200:
                 data = response.json()
                 if data.get("status") == "success":
-                    return data.get("lat"), data.get("lon"), data.get("country"), data.get("city")
-        except Exception as e:
-            # Fallback silently to local DB
+                    return (data.get("lat"), data.get("lon"), data.get("country"), data.get("city"))
+        except Exception:
             pass
+        return None
+
+    def get_location(self, ip_address: str, allow_network: bool = True) -> Tuple[Optional[float], Optional[float], Optional[str], Optional[str]]:
+        # 1. Try IP-API.com if allowed
+        if allow_network:
+            res = self._fetch_from_api(ip_address)
+            if res: return res
 
         # 2. Fallback to Local DB (if exists)
         if self.reader:

@@ -32,7 +32,16 @@ ENV/
 # Node
 node_modules/
 dist/
+# Environment & DB
 .env
-.DS_Store
-coverage/
+honeypot.db
+*.db-journal
+*.sqlite3
+*.log
+backend/*.log
+scripts/*.log
+
+# IDEs
 .vscode/
+.idea/
+.DS_Store

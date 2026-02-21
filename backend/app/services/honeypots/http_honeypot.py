@@ -193,11 +193,11 @@ async def _log_http_attack(
 
 # ── ERP Honeypot ──────────────────────────────────────────────────────────────
 
-@router.get("/login", response_class=HTMLResponse)
+@router.get("/erp/login", response_class=HTMLResponse)
 async def erp_login_get():
     return ERP_LOGIN_HTML
 
-@router.post("/login", response_class=HTMLResponse)
+@router.post("/erp/login", response_class=HTMLResponse)
 async def erp_login_post(request: Request, db: AsyncSession = Depends(get_db)):
     form = await request.form()
     await _log_http_attack(
@@ -261,7 +261,7 @@ async def admin_post(request: Request, db: AsyncSession = Depends(get_db)):
     await _log_http_attack(
         form.get("username", ""), form.get("password", ""),
         request.client.host, request.headers.get("user-agent", "Unknown"),
-        db, "HTTP_ADMIN", 8000, "/admin"
+        db, "HTTP_ADMIN", 8000, "/admin/login"
     )
     return ADMIN_PANEL_HTML
 

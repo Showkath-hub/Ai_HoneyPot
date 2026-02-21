@@ -197,7 +197,7 @@ export function ThreatReport({ ip, onBack }) {
                     <div className="flex items-center gap-2">
                         <Brain size={16} className="text-cyan-400" />
                         <h3 className="font-semibold text-white">AI Threat Intelligence Report</h3>
-                        <span className="text-xs text-gray-500">by Gemini 2.0 Flash</span>
+                        <span className="text-xs text-gray-500">by Gemini 2.5 Flash</span>
                     </div>
                     <button
                         onClick={handleGenerateReport}

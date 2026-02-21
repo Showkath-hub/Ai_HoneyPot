@@ -114,7 +114,9 @@ async def get_map_data(db: AsyncSession = Depends(deps.get_db)):
         lat, lon = a.geo_lat, a.geo_lon
         country, city = a.geo_country, a.geo_city
         if not lat:
-            lat, lon, country, city = geoip_service.get_location(a.src_ip)
+            # NEVER allow network lookups here (blocks for 60s if done in a loop)
+            # Profiler script should have pre-populated these
+            lat, lon, country, city = geoip_service.get_location(a.src_ip, allow_network=False)
         if not lat:
             continue
         risk = a.risk_score or 0

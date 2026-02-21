@@ -147,3 +147,35 @@ async def download_intel_report(ip: str, db: AsyncSession = Depends(deps.get_db)
         headers={"Content-Disposition": f'attachment; filename="{filename}"'}
     )
 
+
+@router.get("/{ip}/report/json")
+async def get_report_json(ip: str, db: AsyncSession = Depends(deps.get_db)):
+    """Retrieve full attacker intelligence data in machine-readable JSON format."""
+    import json
+    result = await db.execute(select(AttackerProfile).where(AttackerProfile.ip_address == ip))
+    profile = result.scalar_one_or_none()
+    if not profile:
+        raise HTTPException(status_code=404, detail="Attacker not found")
+    
+    # Ensure nested data is properly formatted
+    return {
+        "ip": profile.ip_address,
+        "threat_level": profile.threat_level,
+        "first_seen": str(profile.first_seen) if profile.first_seen else None,
+        "last_seen": str(profile.last_seen) if profile.last_seen else None,
+        "total_attacks": profile.total_attacks,
+        "geo": {
+            "country": profile.country,
+            "city": profile.city,
+        },
+        "ttps": profile.ttps or {},
+        "protocols": profile.protocols_used or [],
+        "commands": profile.commands_seen or [],
+        "reputation_score": profile.reputation_score,
+        "ai_assessment": {
+            "actor_type": profile.ai_actor_type,
+            "narrative": profile.ai_report,
+            "source": "gemini" if profile.ai_report else "heuristic"
+        }
+    }
+

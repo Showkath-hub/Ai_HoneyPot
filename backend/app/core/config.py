@@ -33,7 +33,8 @@ class Settings(BaseSettings):
 
     # Gemini AI
     GEMINI_API_KEY: str = "YOUR_GEMINI_API_KEY_HERE"
-    GEMINI_MODEL: str = "gemini-2.0-flash"  # Fast, accurate, low-token
+    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_FALLBACK_MODEL: str = "gemini-1.5-flash"
 
     # Ngrok Tunneling
     NGROK_AUTH_TOKEN: str = "YOUR_NGROK_AUTH_TOKEN_HERE"
