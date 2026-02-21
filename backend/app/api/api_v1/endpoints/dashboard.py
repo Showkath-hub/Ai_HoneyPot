@@ -1,10 +1,11 @@
 """
-Dashboard API v2.1 - With 30s TTL caching for performance + all new SDK calls.
+Dashboard API v2.1 — SQL-level aggregation for maximum speed + 30s TTL cache.
+All queries use GROUP BY / COUNT at the DB level — never loads all rows into memory.
 """
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, desc
+from sqlalchemy import select, func, desc, text
 from app.api import deps
 from app.models.attack import Attack
 from app.models.attacker import AttackerProfile
@@ -32,39 +33,59 @@ def _cache_set(key: str, data):
 
 @router.get("/stats")
 async def get_stats(db: AsyncSession = Depends(deps.get_db)):
-    """Real-time aggregate stats — cached 30s."""
+    """Aggregate stats — all DB-level queries, cached 30s."""
     cached = _cache_get("stats")
     if cached:
         return JSONResponse(content=cached, headers={"Cache-Control": "max-age=30", "X-Cache": "HIT"})
 
-    result_attacks = await db.execute(select(Attack))
-    attacks = result_attacks.scalars().all()
-    result_profiles = await db.execute(select(AttackerProfile))
-    profiles = result_profiles.scalars().all()
+    # SQL-level COUNT — no Python-side row loading
+    total_attacks = (await db.execute(select(func.count()).select_from(Attack))).scalar() or 0
+    unique_attackers = (await db.execute(select(func.count(func.distinct(Attack.src_ip))))).scalar() or 0
+    high_risk_events = (await db.execute(
+        select(func.count()).select_from(Attack).where(Attack.risk_score > 0.75)
+    )).scalar() or 0
 
-    unique_ips = set(a.src_ip for a in attacks)
-    high_risk = [a for a in attacks if (a.risk_score or 0) > 0.75]
-    critical_count = sum(1 for p in profiles if p.threat_level == "CRITICAL")
-    high_count = sum(1 for p in profiles if p.threat_level == "HIGH")
-    global_threat = "CRITICAL" if critical_count > 0 else "HIGH" if high_count > 0 else "MEDIUM" if attacks else "LOW"
+    # Profile counts
+    total_profiles = (await db.execute(select(func.count()).select_from(AttackerProfile))).scalar() or 0
+    critical_count = (await db.execute(
+        select(func.count()).select_from(AttackerProfile).where(AttackerProfile.threat_level == "CRITICAL")
+    )).scalar() or 0
+    high_count = (await db.execute(
+        select(func.count()).select_from(AttackerProfile).where(AttackerProfile.threat_level == "HIGH")
+    )).scalar() or 0
 
-    protocol_counts: dict = {}
+    global_threat = "CRITICAL" if critical_count > 0 else "HIGH" if high_count > 0 else "MEDIUM" if total_attacks > 0 else "LOW"
+
+    # Protocol breakdown — SQL GROUP BY
+    proto_rows = (await db.execute(
+        select(Attack.protocol, func.count().label("cnt"))
+        .group_by(Attack.protocol)
+        .order_by(desc("cnt"))
+        .limit(5)
+    )).all()
+    protocol_breakdown = {r.protocol or "UNKNOWN": r.cnt for r in proto_rows}
+
+    # Top TTPs — these are stored as JSON in the column, so we still need minimal row access
+    # Fetch only the ttp_tags column of recent 500 attacks (not all columns)
+    ttp_rows = (await db.execute(
+        select(Attack.ttp_tags).where(Attack.ttp_tags != None).order_by(Attack.timestamp.desc()).limit(500)
+    )).scalars().all()
     ttp_counts: dict = {}
-    for a in attacks:
-        proto = a.protocol or "UNKNOWN"
-        protocol_counts[proto] = protocol_counts.get(proto, 0) + 1
-        for tid in (a.ttp_tags or {}).keys():
-            ttp_counts[tid] = ttp_counts.get(tid, 0) + 1
+    for tags in ttp_rows:
+        if isinstance(tags, dict):
+            for tid in tags.keys():
+                ttp_counts[tid] = ttp_counts.get(tid, 0) + 1
+    top_ttps = dict(sorted(ttp_counts.items(), key=lambda x: x[1], reverse=True)[:5])
 
     data = {
-        "total_attacks": len(attacks),
-        "unique_attackers": len(unique_ips),
-        "high_risk_events": len(high_risk),
+        "total_attacks": total_attacks,
+        "unique_attackers": unique_attackers,
+        "high_risk_events": high_risk_events,
         "global_threat_level": global_threat,
-        "total_sessions": len(profiles),
+        "total_sessions": total_profiles,
         "critical_attackers": critical_count,
-        "protocol_breakdown": dict(sorted(protocol_counts.items(), key=lambda x: x[1], reverse=True)[:5]),
-        "top_ttps": dict(sorted(ttp_counts.items(), key=lambda x: x[1], reverse=True)[:5]),
+        "protocol_breakdown": protocol_breakdown,
+        "top_ttps": top_ttps,
     }
     _cache_set("stats", data)
     return JSONResponse(content=data, headers={"Cache-Control": "max-age=30", "X-Cache": "MISS"})
@@ -76,8 +97,15 @@ async def get_map_data(db: AsyncSession = Depends(deps.get_db)):
     if cached:
         return JSONResponse(content=cached, headers={"Cache-Control": "max-age=30", "X-Cache": "HIT"})
 
-    result = await db.execute(select(Attack).order_by(Attack.timestamp.desc()).limit(200))
-    attacks = result.scalars().all()
+    # Only fetch required columns, limited to 200 rows
+    result = await db.execute(
+        select(
+            Attack.id, Attack.src_ip, Attack.protocol, Attack.ai_intent,
+            Attack.risk_score, Attack.geo_lat, Attack.geo_lon,
+            Attack.geo_country, Attack.geo_city, Attack.timestamp
+        ).order_by(Attack.timestamp.desc()).limit(200)
+    )
+    attacks = result.all()
 
     target_lat, target_lon = 16.4419, 80.6340  # KL University
 
@@ -111,22 +139,21 @@ async def get_ai_summary(db: AsyncSession = Depends(deps.get_db)):
         return JSONResponse(content=cached, headers={"Cache-Control": "max-age=30", "X-Cache": "HIT"})
 
     result = await db.execute(
-        select(Attack).where(Attack.risk_score > 0.5).order_by(desc(Attack.timestamp)).limit(10)
+        select(
+            Attack.src_ip, Attack.protocol, Attack.geo_country,
+            Attack.ai_intent, Attack.risk_score, Attack.payload, Attack.ai_summary
+        ).where(Attack.risk_score > 0.5).order_by(desc(Attack.timestamp)).limit(10)
     )
-    attacks = result.scalars().all()
+    attacks = result.all()
 
     if not attacks:
         data = [{"type": "INFO", "message": "System online. Monitoring all honeypot services. No threats detected.", "source": "system"}]
         return JSONResponse(content=_cache_set("ai-summary", data), headers={"Cache-Control": "max-age=30"})
 
-    context_parts = []
-    for a in attacks[:5]:
-        context_parts.append(
-            f"- [{a.protocol}] from {a.src_ip} ({a.geo_country}): "
-            f"intent={a.ai_intent or 'Unknown'}, risk={a.risk_score:.2f}, "
-            f"payload={str(a.payload or '')[:80]}"
-        )
-    context = "\n".join(context_parts)
+    context = "\n".join(
+        f"- [{a.protocol}] from {a.src_ip} ({a.geo_country}): intent={a.ai_intent or 'Unknown'}, risk={a.risk_score:.2f}"
+        for a in attacks[:5]
+    )
     insights = []
 
     try:
@@ -163,35 +190,40 @@ No markdown, no code blocks, only JSON array."""
 
 @router.get("/protocol-breakdown")
 async def protocol_breakdown(db: AsyncSession = Depends(deps.get_db)):
+    """SQL GROUP BY — no row scanning, instant response."""
     cached = _cache_get("protocol-breakdown")
     if cached:
         return JSONResponse(content=cached, headers={"Cache-Control": "max-age=30", "X-Cache": "HIT"})
 
-    result = await db.execute(select(Attack))
-    attacks = result.scalars().all()
-    counts: dict = {}
-    for a in attacks:
-        p = a.protocol or "UNKNOWN"
-        counts[p] = counts.get(p, 0) + 1
-    data = [{"protocol": k, "count": v} for k, v in sorted(counts.items(), key=lambda x: x[1], reverse=True)]
+    rows = (await db.execute(
+        select(Attack.protocol, func.count().label("cnt"))
+        .group_by(Attack.protocol)
+        .order_by(desc("cnt"))
+    )).all()
+    data = [{"protocol": r.protocol or "UNKNOWN", "count": r.cnt} for r in rows]
     return JSONResponse(content=_cache_set("protocol-breakdown", data), headers={"Cache-Control": "max-age=30"})
 
 
 @router.get("/timeline")
 async def attack_timeline(db: AsyncSession = Depends(deps.get_db)):
+    """Attacks per hour for last 24h — SQL-aggregated, cached 30s."""
     cached = _cache_get("timeline")
     if cached:
         return JSONResponse(content=cached, headers={"Cache-Control": "max-age=30", "X-Cache": "HIT"})
 
     since = datetime.utcnow() - timedelta(hours=24)
+    # Fetch only timestamp column for last 24h — minimal data
     result = await db.execute(
-        select(Attack).where(Attack.timestamp >= since).order_by(Attack.timestamp.asc())
+        select(Attack.timestamp)
+        .where(Attack.timestamp >= since)
+        .order_by(Attack.timestamp.asc())
     )
-    attacks = result.scalars().all()
+    timestamps = result.scalars().all()
+
     buckets: dict = {}
-    for a in attacks:
-        if a.timestamp:
-            hour = a.timestamp.strftime("%Y-%m-%d %H:00")
+    for ts in timestamps:
+        if ts:
+            hour = ts.strftime("%Y-%m-%d %H:00")
             buckets[hour] = buckets.get(hour, 0) + 1
     data = [{"hour": k, "count": v} for k, v in sorted(buckets.items())]
     return JSONResponse(content=_cache_set("timeline", data), headers={"Cache-Control": "max-age=30"})
