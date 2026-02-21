@@ -15,71 +15,68 @@ const getFlagEmoji = (countryCode) => {
     return code.toUpperCase().replace(/./g, char => String.fromCodePoint(char.charCodeAt(0) + 127397));
 };
 
-export function AttackTable({ attacks }) {
+const PROTO_COLORS = {
+    SSH: '#06b6d4', TELNET: '#8b5cf6', MYSQL: '#f97316', SMTP: '#ec4899',
+    RDP: '#ef4444', DNS: '#84cc16', FTP: '#a78bfa',
+    HTTP_ERP: '#3b82f6', HTTP_WORDPRESS: '#f59e0b', HTTP_PHPMYADMIN: '#10b981', HTTP_ADMIN: '#6366f1',
+};
+
+export function AttackTable({ attacks, onSelectIP }) {
     return (
-        <div className="rounded-xl border bg-card text-card-foreground shadow">
-            <div className="p-6">
-                <h3 className="font-semibold text-lg mb-4">Recent Attacks</h3>
-                <div className="relative w-full overflow-auto">
-                    <table className="w-full caption-bottom text-sm text-left">
-                        <thead className="[&_tr]:border-b">
-                            <tr className="border-b transition-colors hover:bg-muted/50">
-                                <th className="h-12 px-4 align-middle font-medium text-muted-foreground">Timestamp</th>
-                                <th className="h-12 px-4 align-middle font-medium text-muted-foreground">Src IP</th>
-                                <th className="h-12 px-4 align-middle font-medium text-muted-foreground">Country</th>
-                                <th className="h-12 px-4 align-middle font-medium text-muted-foreground">Protocol</th>
-                                <th className="h-12 px-4 align-middle font-medium text-muted-foreground">Risk Score</th>
-                            </tr>
-                        </thead>
-                        <tbody className="[&_tr:last-child]:border-0">
-                            {attacks.map((attack) => (
-                                <tr key={attack.id} className="border-b transition-colors hover:bg-muted/50">
-                                    <td className="p-4 py-3">{new Date(attack.timestamp).toLocaleTimeString()}</td>
-                                    <td className="p-4 py-3 font-mono">{attack.src_ip}</td>
-                                    <td className="p-4 py-3">
-                                        <div className="flex items-center gap-2">
-                                            <span className="text-xl" role="img" aria-label={attack.geo_country}>
-                                                {getFlagEmoji(attack.geo_country)}
-                                            </span>
-                                            <span>{attack.geo_country || "Unknown"}</span>
-                                        </div>
-                                    </td>
-                                    <td className="p-4 py-3">
-                                        <span className="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold"
-                                            style={{
-                                                backgroundColor: attack.protocol === 'SSH' ? 'rgba(234, 88, 12, 0.2)' :
-                                                    attack.protocol === 'FTP' ? 'rgba(244, 114, 182, 0.2)' :
-                                                        'rgba(148, 163, 184, 0.1)',
-                                                color: attack.protocol === 'SSH' ? '#ea580c' :
-                                                    attack.protocol === 'FTP' ? '#ec4899' :
-                                                        'inherit',
-                                                borderColor: 'transparent'
-                                            }}
-                                        >
-                                            {attack.protocol}
-                                        </span>
-                                    </td>
-                                    <td className="p-4 py-3">
-                                        <div className="flex items-center gap-2">
-                                            <div className="w-full bg-slate-700/50 rounded-full h-2">
-                                                <div
-                                                    className={`h-2 rounded-full transition-all duration-500 ${attack.risk_score > 0.8 ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.6)]' :
-                                                            attack.risk_score > 0.5 ? 'bg-yellow-500' : 'bg-green-500'
-                                                        }`}
-                                                    style={{ width: `${Math.min(attack.risk_score * 100, 100)}%` }}
-                                                ></div>
-                                            </div>
-                                            <span className="text-xs text-muted-foreground w-8 text-right">
-                                                {Math.round(attack.risk_score * 100)}%
-                                            </span>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+        <div className="relative w-full overflow-auto">
+            <table className="w-full caption-bottom text-sm text-left">
+                <thead>
+                    <tr className="border-b border-[#1e2d4a]">
+                        {['Time', 'Src IP', 'Country', 'Protocol', 'AI Intent', 'Risk'].map(h => (
+                            <th key={h} className="h-10 px-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">{h}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {attacks.length === 0 && (
+                        <tr><td colSpan={6} className="text-center py-8 text-gray-600 text-sm">Waiting for attack events...</td></tr>
+                    )}
+                    {attacks.map((attack) => (
+                        <tr key={attack.id} className="border-b border-[#1e2d4a]/50 hover:bg-white/[0.02] transition-colors">
+                            <td className="px-3 py-2.5 text-gray-500 tabular-nums text-xs">{new Date(attack.timestamp).toLocaleTimeString()}</td>
+                            <td className="px-3 py-2.5">
+                                <button
+                                    onClick={() => onSelectIP && onSelectIP(attack.src_ip)}
+                                    className="font-mono text-cyan-400 hover:text-cyan-300 hover:underline text-xs"
+                                >
+                                    {attack.src_ip}
+                                </button>
+                            </td>
+                            <td className="px-3 py-2.5 text-gray-400 text-xs">
+                                <div className="flex items-center gap-1.5">
+                                    <span>{getFlagEmoji(attack.geo_country)}</span>
+                                    <span>{attack.geo_country || 'Unknown'}</span>
+                                </div>
+                            </td>
+                            <td className="px-3 py-2.5">
+                                <span className="px-2 py-0.5 rounded text-xs font-mono font-semibold"
+                                    style={{ background: `${PROTO_COLORS[attack.protocol] || '#64748b'}22`, color: PROTO_COLORS[attack.protocol] || '#94a3b8' }}>
+                                    {attack.protocol || 'UNKNOWN'}
+                                </span>
+                            </td>
+                            <td className="px-3 py-2.5 text-xs text-purple-400 max-w-[180px] truncate">
+                                {attack.ai_intent || '—'}
+                            </td>
+                            <td className="px-3 py-2.5">
+                                <div className="flex items-center gap-2">
+                                    <div className="w-20 bg-[#1e2d4a] rounded-full h-1.5">
+                                        <div
+                                            className={`h-1.5 rounded-full ${attack.risk_score > 0.8 ? 'bg-red-500' : attack.risk_score > 0.5 ? 'bg-orange-500' : 'bg-yellow-500'}`}
+                                            style={{ width: `${Math.min((attack.risk_score || 0) * 100, 100)}%` }}
+                                        />
+                                    </div>
+                                    <span className="text-xs text-gray-500 w-8 text-right">{Math.round((attack.risk_score || 0) * 100)}%</span>
+                                </div>
+                            </td>
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
         </div>
     );
 }

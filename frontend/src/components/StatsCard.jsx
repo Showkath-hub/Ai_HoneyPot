@@ -1,25 +1,30 @@
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
+const COLOR_MAP = {
+    cyan: { bg: 'bg-cyan-500/10', border: 'border-cyan-500/30', text: 'text-cyan-400', icon: 'text-cyan-400' },
+    violet: { bg: 'bg-violet-500/10', border: 'border-violet-500/30', text: 'text-violet-400', icon: 'text-violet-400' },
+    orange: { bg: 'bg-orange-500/10', border: 'border-orange-500/30', text: 'text-orange-400', icon: 'text-orange-400' },
+    red: { bg: 'bg-red-500/10', border: 'border-red-500/30', text: 'text-red-400', icon: 'text-red-400' },
+    green: { bg: 'bg-green-500/10', border: 'border-green-500/30', text: 'text-green-400', icon: 'text-green-400' },
+};
 
-export function StatsCard({ title, value, change, icon: Icon, trend }) {
+export function StatsCard({ title, value, icon: Icon, color = 'cyan', change, trend }) {
+    const c = COLOR_MAP[color] || COLOR_MAP.cyan;
     return (
-        <div className="rounded-xl border bg-card text-card-foreground shadow p-6">
-            <div className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <h3 className="tracking-tight text-sm font-medium text-muted-foreground">{title}</h3>
-                {Icon && <Icon className="h-4 w-4 text-muted-foreground" />}
-            </div>
-            <div>
-                <div className="text-2xl font-bold">{value}</div>
-                <p className="text-xs text-muted-foreground mt-1 flex items-center">
-                    {trend === "up" ? (
-                        <ArrowUpRight className="h-4 w-4 text-green-500 mr-1" />
-                    ) : (
-                        <ArrowDownRight className="h-4 w-4 text-red-500 mr-1" />
+        <div className={`relative overflow-hidden rounded-xl border ${c.border} ${c.bg} p-5 group`}>
+            <div className="flex items-center justify-between">
+                <div>
+                    <p className="text-gray-400 text-xs font-medium uppercase tracking-wider mb-1">{title}</p>
+                    <div className="text-3xl font-bold text-white">{value}</div>
+                    {change !== undefined && (
+                        <p className={`text-xs mt-1 ${trend === 'up' ? 'text-green-400' : 'text-red-400'}`}>
+                            {trend === 'up' ? '↑' : '↓'} {change}
+                        </p>
                     )}
-                    <span className={trend === "up" ? "text-green-500" : "text-red-500"}>
-                        {change}
-                    </span>
-                    <span className="ml-1">from last hour</span>
-                </p>
+                </div>
+                {Icon && (
+                    <div className={`p-3 rounded-xl ${c.bg} border ${c.border}`}>
+                        <Icon size={22} className={c.icon} />
+                    </div>
+                )}
             </div>
         </div>
     );
